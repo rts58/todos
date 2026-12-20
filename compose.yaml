@@ -1,0 +1,44 @@
+services:
+  pocketbase:
+    image: jasonc/pocketbase:latest
+    container_name: todo-pb
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      - TZ=America/New_York
+      - PB_USERS_EMAIL=${PB_USERS_EMAIL:-}
+      - PB_USERS_PASSWORD=${PB_USERS_PASSWORD:-}
+    volumes:
+      - ./pb_data:/pb/pb_data
+      - ./pb_migrate:/pb/pb_migrations
+      - ./pb_public:/pb/pb_public
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8090/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  push-worker:
+    build:
+      context: ./push-worker
+      no_cache: true
+    container_name: todo-push-worker
+    restart: unless-stopped
+    depends_on:
+      pocketbase:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - TZ=America/New_York
+      - PB_URL=http://pocketbase:8090
+      - HOST=0.0.0.0
+      - PORT=8091
+    ports:
+      - "8091:8091"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8091/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

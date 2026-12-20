@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tasks</title>
+  <meta name="theme-color" content="#1c1c1e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Plain fallback: shown if the app's JS fails to load (e.g. the cached
+       shell is broken or the network is down on a first launch). The app
+       removes this on a successful start. -->
+  <div id="load-fallback">
+    <p>Tasks couldn't be loaded.</p>
+    <p>Check your connection, then reload.</p>
+  </div>
+
+  <div id="app" hidden>
+  <header id="topbar">
+    <button id="back-link" hidden>‹ Projects</button>
+    <div id="topbar-row">
+      <h1 id="view-title">Inbox</h1>
+      <div id="topbar-actions">
+        <button id="settings-btn" title="Settings" aria-label="Settings">⚙️</button>
+        <span id="offline-dot" hidden title="Offline"></span>
+        <!-- Hollow ring rather than a filled dot, so it reads as "inactive" (no
+             session) next to the solid red offline dot. Shown whenever there is
+             no session to sync with — either one was never started here, or the
+             server rejected it; the Account row in Settings explains which. -->
+        <span id="signedout-dot" hidden title="No session" role="status"></span>
+      </div>
+    </div>
+  </header>
+
+  <form id="quick-add" autocomplete="off">
+    <input id="quick-add-input" type="text" placeholder="Add a task, then press Enter" aria-label="Quick add task">
+  </form>
+
+  <main id="list" aria-live="polite"></main>
+
+  <div id="sync-status" hidden class="sync-status"></div>
+
+  <nav id="tabs" aria-label="Views">
+    <button data-view="inbox" class="active">Inbox</button>
+    <button data-view="today">Today</button>
+    <button data-view="upcoming">Upcoming</button>
+    <button data-view="projects">Projects</button>
+    <button data-view="done">Completed</button>
+  </nav>
+
+  <!-- Version footer: a slim row below the tab bar (see renderVersion in
+       app.js). It's a fixed part of the app chrome, not part of the scrolling
+       list, so it's never wiped by render(). The row is ALWAYS present (so the
+       tab bar sits at the same height on every view); the version text is only
+       shown on the Inbox view. The nbsp placeholder keeps the row's height
+       constant on the other views. -->
+  <footer id="version" class="version">&nbsp;</footer>
+  </div>
+
+  <div id="login" hidden>
+    <form id="login-form" autocomplete="off">
+      <h1>Tasks</h1>
+      <p class="login-sub">Sign in to sync across your devices.</p>
+      <input id="login-email" type="email" placeholder="Email" required autocomplete="username">
+      <input id="login-password" type="password" placeholder="Password" required autocomplete="current-password">
+      <button type="submit" id="login-submit">Sign in</button>
+      <button type="button" id="login-skip">Continue locally</button>
+      <p id="login-error" class="login-error" hidden></p>
+    </form>
+  </div>
+
+  <dialog id="task-editor">
+    <form id="task-editor-form" method="dialog">
+      <input id="ed-title" type="text" placeholder="Title" required>
+      <textarea id="ed-notes" placeholder="Notes" rows="3"></textarea>
+      <div class="ed-dates">
+        <span class="ed-dates-label" style="grid-area: startLabel">Start date</span>
+        <span class="ed-dates-label" style="grid-area: dueLabel">Due date</span>
+        <span class="ed-dates-label" style="grid-area: todayLabel; text-align: center">Today</span>
+        <div class="ed-date-cell" style="grid-area: startCell">
+          <input id="ed-start" type="date">
+          <button type="button" id="ed-start-clear" class="ed-clear" title="Clear start date" aria-label="Clear start date" hidden>×</button>
+        </div>
+        <div class="ed-date-cell" style="grid-area: dueCell">
+          <input id="ed-due" type="date">
+          <span class="ed-clear-spacer" aria-hidden="true"></span>
+        </div>
+        <input id="ed-today" type="checkbox" class="ed-toggle-check" style="grid-area: todayCell">
+      </div>
+      <div class="ed-repeat">
+        <span class="ed-repeat-label">Repeat</span>
+        <select id="ed-repeat">
+          <option value="">Never</option>
+          <option value="day">Days</option>
+          <option value="week">Weeks</option>
+          <option value="month">Months</option>
+        </select>
+        <span class="ed-repeat-every-wrap" id="ed-repeat-every-wrap" hidden>
+          <span class="ed-repeat-every-prefix">Every</span>
+          <input id="ed-repeat-every" type="number" min="1" step="1" value="1" inputmode="numeric">
+          <span class="ed-repeat-every-unit" id="ed-repeat-every-unit">days</span>
+        </span>
+        <span class="ed-repeat-mode-wrap" id="ed-repeat-mode-wrap" hidden>
+          <input type="checkbox" id="ed-repeat-mode">
+          <span class="ed-repeat-mode-label">On a fixed schedule</span>
+        </span>
+      </div>
+      <label>Project <select id="ed-project"></select></label>
+      <div class="ed-actions">
+        <button type="button" id="ed-delete" class="danger">Delete</button>
+        <button type="button" id="ed-duplicate">Duplicate</button>
+        <button type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="project-editor">
+    <form id="project-editor-form" method="dialog">
+      <input id="proj-name" type="text" placeholder="Project name" required>
+      <div class="ed-actions">
+        <button type="button" id="proj-delete" class="danger">Delete</button>
+        <button type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings dialog: notification controls, the Local-only toggle, the account
+       (session state and the sign-in form), and backup (export / import). Opened
+       from the gear button in the topbar. Closing is explicit (the Done button or
+       Escape) — there is no backdrop-click handler here, because a mis-tap while
+       reading these settings shouldn't silently discard a half-configured import. -->
+  <dialog id="settings" aria-label="Settings">
+    <div class="set-head">
+      <h2>Settings</h2>
+      <button type="button" id="settings-close" aria-label="Close">✕</button>
+    </div>
+
+    <div class="set-row">
+      <div class="set-col">
+        <span class="set-label">Notifications</span>
+        <span class="set-note" id="set-notify-note">Remind me about due tasks.</span>
+      </div>
+      <button type="button" id="set-notify-btn" class="set-btn">Enable</button>
+    </div>
+
+    <label class="set-row" for="set-local">
+      <div class="set-col">
+        <span class="set-label">Local only</span>
+        <span class="set-note">Stop syncing with the server.</span>
+      </div>
+      <input type="checkbox" id="set-local" class="set-check">
+    </label>
+
+    <!-- Account: the session state on one line, and the sign-in form right
+         underneath it, so you never have to leave the dialog to change the
+         account. The form replaces the button while it's open. The button only
+         ever starts a session — there is no way to end one from this row. The
+         Local-only switch above stops the syncing instead, and leaves the
+         stored session in place. -->
+    <div class="set-row">
+      <div class="set-col">
+        <span class="set-label">Account</span>
+        <span class="set-note" id="set-account-note">…</span>
+      </div>
+      <button type="button" id="set-account-btn" class="set-btn">Sign in</button>
+    </div>
+
+    <form id="set-account-form" class="set-form" autocomplete="off" hidden>
+      <label class="set-field">
+        <span class="set-label">Email</span>
+        <input id="set-email" type="email" required autocomplete="username"
+               autocapitalize="none" spellcheck="false">
+      </label>
+      <label class="set-field">
+        <span class="set-label">Password</span>
+        <input id="set-password" type="password" required autocomplete="current-password">
+      </label>
+      <div class="set-btns">
+        <button type="button" id="set-account-cancel" class="set-btn">Cancel</button>
+        <button type="submit" id="set-account-submit" class="set-btn">Sign in</button>
+      </div>
+    </form>
+
+    <div class="set-row">
+      <div class="set-col">
+        <span class="set-label">Backup</span>
+        <span class="set-note">Download a snapshot, or restore one.</span>
+      </div>
+      <div class="set-btns">
+        <button type="button" id="set-export" class="set-btn">Export</button>
+        <button type="button" id="set-import" class="set-btn">Import</button>
+      </div>
+    </div>
+
+    <div class="set-row">
+      <div class="set-col">
+        <span class="set-note" id="set-msg" hidden></span>
+      </div>
+    </div>
+
+    <div class="set-actions">
+      <button type="button" id="settings-done">Done</button>
+    </div>
+
+    <input type="file" id="set-file" accept="application/json,.json" hidden>
+  </dialog>
+
+  <!-- Action sheet: long-press a task or project to open this. Tapping the
+       backdrop (anywhere else on the page) or pressing Escape dismisses it. -->
+  <div id="action-sheet" hidden>
+    <div id="action-sheet-backdrop"></div>
+    <div id="action-sheet-panel" role="menu" aria-label="Actions"></div>
+  </div>
+
+  <script>
+    // Local dev override: when served from a plain static server (not
+    // PocketBase), point the API at the PocketBase instance on the NAS.
+    // When served from PocketBase itself (port 8090), location.origin is
+    // already correct and this is a no-op.
+    //
+    // Replace with your NAS address for local development, e.g.
+    //   window.TASKS_API_BASE = 'http://YOUR_NAS_IP:8090/api';
+    if (location.port !== '8090') {
+      // window.TASKS_API_BASE = 'http://YOUR_NAS_IP:8090/api';
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+  <script>
+    // The app removes the fallback on a successful start. If the module fails
+    // to load (broken cached shell, or no network on a first launch), the
+    // fallback stays visible instead of leaving a blank dark page.
+    window.addEventListener('error', (e) => {
+      if (e.target && e.target.tagName === 'SCRIPT') {
+        const fb = document.getElementById('load-fallback');
+        if (fb) fb.hidden = false;
+      }
+    });
+  </script>
+  <script>
+    // Register the service worker. updateViaCache: 'none' means the browser
+    // always checks the network for a new sw.js on navigation, so a bumped
+    // cache version (v10) is picked up on the next load. skipWaiting +
+    // clients.claim in sw.js make the new worker take over immediately.
+    if (navigator.serviceWorker) {
+      window.addEventListener('load', () =>
+        navigator.serviceWorker.register('sw.js', { type: 'module', updateViaCache: 'none' }).catch(() => {})
+      );
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Secrets and local config
+.env
+*.env
+!.env.example
+
+# PocketBase runtime data (SQLite database, auth files) — never commit
+pb_data/
+
+# Node (push-worker, phase 3)
+node_modules/
+
+# OS junk
+.DS_Store

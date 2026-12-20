@@ -1,0 +1,1023 @@
+/* Styles for the to-do PWA: light/dark themes, list, tabs, dialogs. */
+
+:root {
+  --bg: #f7f7f8;
+  --bg-elevated: #ffffff;
+  --text: #1c1c1e;
+  --text-dim: #8e8e93;
+  --accent: #0a84ff;
+  --danger: #ff453a;
+  --border: #e3e3e8;
+  --done-color: #34c759;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e;
+    --bg-elevated: #2c2c2e;
+    --text: #f2f2f7;
+    --text-dim: #98989d;
+    --border: #38383a;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+  margin: 0 auto;
+  height: 100dvh;
+}
+
+/* #app is the flex column that fills the screen. Its children (topbar,
+   quick-add, list, tabs, version) stack vertically; only #list
+   scrolls (flex: 1 + min-height: 0). */
+#app {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#topbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 8px;
+}
+
+/* "‹ Projects" back link shown above the title when a project is open. */
+#back-link {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0 0 2px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#back-link[hidden] { display: none; }
+
+#topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#view-title { margin: 0; font-size: 28px; font-weight: 700; }
+
+#offline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+#offline-dot[hidden] { display: none; }
+
+/* No-session indicator: a hollow ring rather than a filled dot, so it reads as
+   "inactive" next to the solid red offline dot. The accent colour ties it to the
+   Sign in button it points at. */
+#signedout-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-sizing: border-box;
+}
+
+#signedout-dot[hidden] { display: none; }
+
+/* Sync status line: a subtle row below the list showing the last sync time
+   and/or the number of unsent edits. Hidden when there's nothing to report. */
+.sync-status {
+  margin: 8px 16px 0;
+  padding: 6px 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  text-align: center;
+}
+
+.sync-status[hidden] { display: none; }
+
+/* Plain fallback shown if the app's JS fails to load (instead of a blank
+   dark page). The app hides it on a successful start. */
+#load-fallback {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--text);
+  text-align: center;
+}
+
+#load-fallback[hidden] { display: none; }
+
+#load-fallback p { margin: 0; }
+
+#load-fallback p:first-child { font-size: 18px; font-weight: 600; }
+
+#load-fallback p:last-child { color: var(--text-dim); font-size: 14px; }
+
+#topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Login screen */
+
+#login {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+#login[hidden] { display: none; }
+
+#login-form {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#login-form h1 {
+  margin: 0;
+  font-size: 32px;
+  text-align: center;
+}
+
+.login-sub {
+  margin: 0 0 12px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+#login-form input {
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 16px;
+}
+
+#login-form input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+#login-form button {
+  padding: 11px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+#login-skip {
+  background: none;
+  color: var(--text-dim);
+}
+
+.login-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  text-align: center;
+}
+
+#quick-add {
+  padding: 0 16px 12px;
+}
+
+#quick-add-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 16px;
+}
+
+#quick-add-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+#list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  /* The tab bar is a normal flex child of #app (not an overlay), so the list
+     needs no bottom padding to clear it. safe-area-inset-bottom is applied in
+     exactly one place — on #tabs — so it isn't doubled here. */
+  padding: 0 16px 8px;
+  /* The drop indicator (drag.js) is positioned absolutely inside the list;
+     relative makes the list its containing block. */
+  position: relative;
+}
+
+.group-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 18px 0 6px;
+}
+
+.group-label:first-child { margin-top: 4px; }
+
+.task {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  /* Rows are tappable; suppress text selection and the iOS long-press callout. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.task:active { background: var(--bg-elevated); }
+
+/* Drag handle: the only part of a row that starts a reorder drag.
+   touch-action: none is required so a touch on the handle drives the pointer
+   drag instead of scrolling the list. */
+.task .drag-handle {
+  flex: none;
+  width: 36px;
+  align-self: stretch;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -2px;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  opacity: 0.6;
+}
+.task .drag-handle:active {
+  opacity: 1;
+}
+
+/* The row being dragged is lifted out of the flow (position: fixed, set inline
+   by drag.js) and floats above the rest of the list. */
+.task.dragging {
+  cursor: grabbing;
+  background: var(--bg-elevated);
+  border-radius: 10px;
+}
+
+/* The row the pointer is hovering over opens a gap so the remaining rows shift,
+   revealing where the dragged row will land. */
+.task.drop-gap { margin-top: 12px; }
+
+/* Dark line marking the exact insertion point during a drag (positioned by
+   drag.js at the top edge of the row the pointer is over, or the list bottom
+   when the drop lands after the last row). */
+.drop-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--text);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 900;
+  display: none;
+}
+
+.task .check {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border: 2px solid var(--text-dim);
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  font-size: 13px;
+}
+
+.task.done .check {
+  border-color: var(--done-color);
+  background: var(--done-color);
+  color: #fff;
+}
+
+.task .body { flex: 1; min-width: 0; }
+
+.task .title {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.task.done .title { text-decoration: line-through; color: var(--text-dim); }
+
+.task .meta {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.task .meta .overdue { color: var(--danger); }
+
+/* Small ↻ in the row's secondary line marking a repeating task. */
+.task .meta .repeat { color: var(--text-dim); }
+
+/* In dark mode the date inputs sit on a near-black field (var(--bg)), so the
+   native calendar-picker indicator (a dark glyph) is invisible. Force it to
+   white so it shows against the dark field. The light theme is unaffected. */
+@media (prefers-color-scheme: dark) {
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+}
+
+.task .plan {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--text-dim);
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.task .plan.filled { color: #ff9f0a; opacity: 1; }
+
+.empty {
+  color: var(--text-dim);
+  text-align: center;
+  margin-top: 40px;
+}
+
+#tabs {
+  /* A normal flex child near the bottom of the #app column (was position:
+     fixed). The safe-area bottom padding lives here (not on the footer) so the
+     version text sits directly under the tab labels; the footer row below
+     carries only a small constant gap, so its height is identical on every
+     view and the tab bar never jumps when switching tabs. */
+  display: flex;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+#tabs button {
+  flex: 1;
+  padding: 10px 4px 12px;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#tabs button.active { color: var(--accent); font-weight: 600; }
+
+/* Slim version row pinned below the tab bar (see renderVersion in app.js).
+   Always present so the tab bar sits at the same height on every view; the
+   version label shows only on the Inbox view, the other views use an invisible
+   spacer of the same height. It carries only a small constant bottom gap (the
+   safe-area inset lives on #tabs above), so the row height is identical on
+   every view and no space is added under the version text. */
+.version {
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-dim);
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  padding: 0 16px 4px;
+  margin: 0;
+}
+
+/* Action sheet: a bottom sheet with a dimmed backdrop. Tapping the backdrop
+   (i.e. anywhere else on the page) or pressing Escape dismisses it. */
+#action-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+#action-sheet[hidden] { display: none; }
+
+#action-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+#action-sheet-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 640px;
+  background: var(--bg-elevated);
+  border-radius: 14px 14px 0 0;
+  padding: 6px 0 calc(8px + env(safe-area-inset-bottom));
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.2);
+}
+
+.sheet-item {
+  display: block;
+  width: 100%;
+  padding: 13px 16px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 16px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sheet-item:active { background: var(--bg); }
+
+.sheet-item.danger { color: var(--danger); }
+
+.sheet-item + .sheet-item { border-top: 1px solid var(--border); }
+
+dialog {
+  border: none;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  width: min(92vw, 420px);
+  padding: 16px;
+}
+
+dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+
+dialog input, dialog textarea, dialog select {
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  font-family: inherit;
+}
+
+dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+dialog label input, dialog label select { width: 60%; }
+
+dialog input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--accent);
+}
+
+/* Start date / Due date / Today: a single grid with a labels row above a
+   matching inputs row. Using grid-template-areas keeps each label in the exact
+   same column as its input, so they stay aligned. The two date columns are equal
+   (1fr 1fr) and the Today column is auto-sized to its label/checkbox, so the dates
+   get all the remaining width. The 12px gap keeps the date columns as wide as
+   possible so the date text fits without clipping. */
+.ed-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  grid-template-areas:
+    "startLabel dueLabel todayLabel"
+    "startCell  dueCell  todayCell";
+  column-gap: 12px;
+  row-gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ed-dates-label {
+  font-size: 14px;
+  color: var(--text-dim);
+  align-self: end;
+}
+
+.ed-dates input {
+  width: 100%;
+  margin: 0;
+}
+
+/* The Today checkbox is a bare control, not a bordered field, centered in its
+   column so it sits under the "Today" label. */
+.ed-dates input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0 auto;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+/* Both date cells are plain block containers (position: relative, min-width: 0)
+   holding a single full-width date input. Because the input is width: 100% of the
+   cell and both cells sit in equal 1fr grid tracks, the two inputs are always the
+   same width — the clear (×) button is positioned absolutely so it never affects
+   the cell's or input's width, whether it is shown or hidden. */
+.ed-date-cell {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+/* Both date inputs are width: 100% of their (equal-width) cell with identical
+   padding (6px), font-size (14px) and height, so they render at exactly the same
+   width in every state and the date text fits without clipping. box-sizing:
+   border-box keeps the border inside the 100% width. The 44px height leaves room
+   in the label row above for the absolutely-positioned × button. */
+.ed-date-cell input[type="date"] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 9px 6px;
+  font-size: 14px;
+}
+
+/* The clear (×) button is positioned absolutely in the Start cell's top-right,
+   in the label row above the input (top: -1.5em; right: 0). It sits on the same
+   line as the "Start date" label and takes no space inside the field, so the
+   Start and Due inputs keep identical padding and the date text never clips. */
+.ed-date-cell .ed-clear {
+  position: absolute;
+  top: -1.5em;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+
+/* The spacer no longer reserves any space: the × button is positioned absolutely
+   (see above) so it never affects layout, and the Due input is width: 100% of its
+   cell. display: none keeps the spacer from taking up any width, so the Start and
+   Due inputs are identical whether the Start clear button is shown or hidden. */
+.ed-clear-spacer {
+  display: none;
+}
+
+/* At the narrowest dialog width (~320px on a phone) the date text can clip.
+   The font-size is already 14px (set above); this keeps the horizontal padding
+   tight so "mm/dd/yyyy" fits on one line. Desktop widths are unaffected. */
+@media (max-width: 380px) {
+  .ed-date-cell input[type="date"] {
+    padding: 9px 6px;
+  }
+}
+
+/* iOS Safari only. -webkit-touch-callout is a WebKit/iOS-only property, so this
+   block applies only on iOS and leaves desktop Chrome/Safari untouched. On iOS the
+   native date input renders ~60px tall with centered text and a large native clear
+   button; these rules strip the native appearance and re-style it to match the
+   title input (40px, left-aligned) so the date fields look identical to the rest
+   of the form on a phone. */
+@supports (-webkit-touch-callout: none) {
+  /* Strip the native iOS date-input appearance and force a 40px, left-aligned,
+     full-width field that matches the title input. font-size is 16px (never
+     below 16px — iOS zooms the page on focus if the field is smaller). */
+  #ed-start,
+  #ed-due {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 10px;
+    line-height: 40px;
+    font-size: 16px;
+    text-align: left;
+  }
+
+  /* The date value is a pseudo-element on iOS; left-align it and remove its own
+     box so the text sits flush left inside the 40px field. */
+  #ed-start::-webkit-date-and-time-value,
+  #ed-due::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* The × clear button: a small 22px circle positioned in the label row above the
+     Start field (top: -26px; right: 0, inside the relatively-positioned Start
+     cell) so it sits to the right of the "Start date" label and never overlaps the
+     input. .ed-clear[hidden] (below) still hides it when the field is empty. */
+  .ed-date-cell .ed-clear {
+    position: absolute;
+    top: -26px;
+    right: 0;
+    width: 22px;
+    height: 22px;
+    font-size: 14px;
+  }
+
+  /* Widen the date columns and align the label/field/checkbox rows. minmax(0,1fr)
+     lets the date columns shrink below their content width so the two date inputs
+     stay equal and the 14px gap is always visible; align-items: end lines the
+     label, field and checkbox up. */
+  .ed-dates {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    column-gap: 14px;
+    align-items: end;
+  }
+
+  /* Give the Today checkbox cell the same 40px height as the date inputs and
+     center the checkbox vertically in it. */
+  .ed-dates input[type="checkbox"] {
+    height: 40px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.ed-clear {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--text-dim);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ed-clear[hidden] { display: none; }
+
+/* Repeat row: a label with a unit select, and (when a unit is chosen) an
+   "Every [n] <unit>" count input. The select and number input share the date
+   fields' 44px height and 16px font (16px prevents iOS from zooming on focus). */
+.ed-repeat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  row-gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ed-repeat-label {
+  flex: none;
+  font-size: 14px;
+  color: var(--text-dim);
+  width: 52px;
+}
+
+/* The unit select sizes to its content (flex: 0 1 auto) rather than stretching
+   to fill the row. "Months" is the widest option, so cap it just under that and
+   let it shrink (flex-shrink: 1) on a narrow phone. This frees the row for the
+   "Every [n]" count, which then takes the remaining space — keeping the number
+   box wide enough to read and type in. */
+.ed-repeat select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 148px;
+  height: 44px;
+  padding: 9px 12px;
+  font-size: 16px;
+}
+
+.ed-repeat-every-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.ed-repeat-every-wrap[hidden] { display: none; }
+
+.ed-repeat-every-prefix {
+  flex: none;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+/* flex: 2 (vs the select's flex: 1) so the count box gets twice the width of
+   the unit select — the number stays easy to read even when "Months" is wide. */
+.ed-repeat-every-wrap input {
+  flex: 2;
+  min-width: 0;
+  height: 44px;
+  padding: 9px 12px;
+  font-size: 16px;
+}
+
+.ed-repeat-every-unit {
+  flex: none;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+/* "On a fixed schedule" toggle: shown only when a repeat unit is chosen. It
+   takes its own line below the unit select + "Every [n]" count (the repeat row
+   wraps), so the dialog never feels crowded on a phone. A bare checkbox + label
+   instead of a second select, since there are only two choices. */
+.ed-repeat-mode-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ed-repeat-mode-wrap[hidden] { display: none; }
+
+.ed-repeat-mode-wrap input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.ed-repeat-mode-label {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+/* Brief highlight on a freshly created row (e.g. after duplicating). */
+.task.flash { animation: row-flash 1.6s ease-out; }
+
+@keyframes row-flash {
+  0% { background: var(--accent); }
+  100% { background: transparent; }
+}
+
+.ed-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.ed-actions button {
+  padding: 9px 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ed-actions button.danger {
+  background: none;
+  color: var(--danger);
+}
+
+/* --- Settings dialog (.set-*) --- */
+
+#settings {
+  /* The dialog is taller than the editor ones; keep it scrollable on short
+     screens instead of clipping the buttons. */
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.set-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Close ✕, next to the title. */
+#settings-close {
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+/* One per row: Notifications / Local only / Backup (and the result note).
+   Rows stack with hairline dividers, matching the list separators. */
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  font-size: 14px;
+}
+
+.set-row + .set-row {
+  border-top: 1px solid var(--border);
+}
+
+.set-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.set-label {
+  font-weight: 500;
+}
+
+.set-note {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+/* Inline sign-in form, shown under the Account row while it's open. Its fields
+   reuse the shared dialog input rules, so only the differences are set here.
+   The hairline dividers match the row separators, so the form reads as one
+   more item in the same stack. */
+.set-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.set-form[hidden] { display: none; }
+
+/* A <label>, so the shared dialog rules lay the text out beside the field.
+   Stack them instead, so the field gets the full width of the dialog. */
+.set-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0;
+}
+
+/* …which the shared `dialog label input` rule narrows to 60% to leave room for
+   that side label. Widen it back out. */
+.set-field input {
+  width: 100%;
+  margin: 0;
+}
+
+/* The form's buttons line up with the row buttons on the right. */
+.set-form .set-btns {
+  justify-content: flex-end;
+}
+
+/* Result note under the backup buttons. Error variant mirrors .login-error. */
+#set-msg {
+  font-size: 13px;
+  word-break: break-word;
+}
+
+#set-msg.err {
+  color: var(--danger);
+}
+
+.set-btns {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.set-btn {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  flex: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* "Turn off" state of the notifications toggle (and the disabled state when
+   push is unavailable): text-only, like .ed-actions button.danger. */
+.set-btn.active,
+.set-btn:disabled {
+  background: none;
+  color: var(--danger);
+}
+
+.set-btn:disabled {
+  color: var(--text-dim);
+  cursor: default;
+}
+
+/* The Local-only checkbox reuses the shared checkbox reset from the
+   dialog rules; .set-check is just the hook for that specificity. */
+.set-check {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.set-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.set-actions button {
+  padding: 9px 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  font-family: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
