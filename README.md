@@ -27,12 +27,12 @@ and it works offline once it has loaded.
 
 ### The link
 
-> **[Install on your phone →](https://user.github.io/todos/)**
+> **[Install on your phone →](https://rts58.github.io/todos/)**
 >
 > *The app can also be served from any subpath, not just the web root: the
 > manifest's `start_url` and `scope` are `./`, and the service worker resolves
 > every URL it precaches or reports against its own registration scope, so the
-> same build works at `https://user.github.io/todos/` or anywhere else. See
+> same build works at `https://rts58.github.io/todos/` or anywhere else. See
 > [Running your own server](#running-your-own-server) for the options.*
 
 ### Requirements
@@ -105,48 +105,6 @@ The same PWA installs on a desktop and keeps its own window:
   page*/*Install app*.
 - **Safari on macOS** — *File* → *Add to Dock…*.
 
-### What works without a server
-
-Everything except sync and notifications:
-
-- Creating, editing, completing, repeating and reordering tasks.
-- Backup export and import, which move data between browsers.
-- The app itself, once it's cached — it opens with the network off.
-
-The status line below the list reads **Local only** while that switch is on,
-and the Account row says "Sync is off." There is no session to sync with, so
-there is nothing to sign in to: edits stay in the local outbox and go nowhere
-until there's a server to send them to.
-
-With a server, turn the switch off in ⚙️ → **Local only** (the second row of the
-dialog, above **Account**) and sign in on the row below it.
-
-### Point it at a server
-
-The client assumes its API lives at `${location.origin}/api`, which is right
-when PocketBase is serving the page. To use a server elsewhere — or a server on
-another port of the same machine — set the address before the modules load.
-There's a stub for exactly that near the end of `pc_public/index.html`:
-
-```html
-<script>
-  if (location.port !== '8090') {
-    // window.TASKS_API_BASE = 'http://YOUR_NAS_IP:8090/api';
-  }
-</script>
-```
-
-Uncomment the assignment and put in your server's address. The guard is there
-because on port 8090 the origin is already correct.
-
-That request is cross-origin when the two don't share an origin, and PocketBase
-allows cross-origin requests by default, so there is nothing to configure on the
-server side. Browsers refuse mixed content, though, so an HTTPS page — such as
-one served from GitHub Pages — can only reach a server that is itself on HTTPS.
-
-See [Client configuration](#client-configuration) for the rest.
-
-To run the server itself, see [Running your own server](#running-your-own-server).
 
 ## Using the app
 
@@ -300,13 +258,56 @@ The Inbox view carries a version line — `Tasks v<APP_VERSION>.<SW_CACHE_VERSIO
 
 ## Running your own server
 
-Everything above works with no server at all. This section is for when you want
-one: a server is what syncs the app between your devices, keeps a copy of your
-data off your browser, and runs the daily digest.
+The app is fully usable with no server at all. A server is what syncs it between
+your devices, keeps a copy of your data off your browser, and runs the daily
+digest.
 
-Two containers on one Docker host, both described by `compose.yaml`: the
-PocketBase server, which also serves the app, and the push worker, which sends
-the daily digest.
+### What works without a server
+
+Everything except sync and notifications:
+
+- Creating, editing, completing, repeating and reordering tasks.
+- Backup export and import, which move data between browsers.
+- The app itself, once it's cached — it opens with the network off.
+
+The status line below the list reads **Local only** while that switch is on,
+and the Account row says "Sync is off." There is no session to sync with, so
+there is nothing to sign in to: edits stay in the local outbox and go nowhere
+until there's a server to send them to.
+
+With a server, turn the switch off in ⚙️ → **Local only** (the second row of the
+dialog, above **Account**) and sign in on the row below it.
+
+### Point it at a server
+
+The client assumes its API lives at `${location.origin}/api`, which is right
+when PocketBase is serving the page. To use a server elsewhere — or a server on
+another port of the same machine — set the address before the modules load.
+There's a stub for exactly that near the end of `pc_public/index.html`:
+
+```html
+<script>
+  if (location.port !== '8090') {
+    // window.TASKS_API_BASE = 'http://YOUR_NAS_IP:8090/api';
+  }
+</script>
+```
+
+Uncomment the assignment and put in your server's address. The guard is there
+because on port 8090 the origin is already correct.
+
+That request is cross-origin when the two don't share an origin, and PocketBase
+allows cross-origin requests by default, so there is nothing to configure on the
+server side. Browsers refuse mixed content, though, so an HTTPS page — such as
+one served from GitHub Pages — can only reach a server that is itself on HTTPS.
+
+See [Client configuration](#client-configuration) for the rest.
+
+### Running the server
+
+The stack is two containers on one Docker host, both described by `compose.yaml`:
+the PocketBase server, which also serves the app, and the push worker, which
+sends the daily digest.
 
 The quickest way to a server on your own machine is that same `compose.yaml`:
 `docker compose up -d`, then open <http://localhost:8090>. The port is
