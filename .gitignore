@@ -11,3 +11,5 @@ node_modules/
 
 # OS junk
 .DS_Store
+.clinerules
+deploy.sh
