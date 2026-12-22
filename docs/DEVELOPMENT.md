@@ -39,7 +39,7 @@ the next reload without any compile.
 | Module | Responsibility |
 | --- | --- |
 | `app.js` | Boot, event handling, rendering, the editor and settings dialogs. |
-| `views.js` | The four views and the date/repeat math behind them. |
+| `views.js` | The five views and the date/repeat math behind them. |
 | `storage.js` | The IndexedDB layer. |
 | `sync.js` | Push, pull, merge, the outbox, and the status line. |
 | `backup.js` | Export and import of the local database as JSON. |
