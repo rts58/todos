@@ -50,6 +50,11 @@ body {
   flex-direction: column;
 }
 
+/* The `display` above would otherwise override the hidden attribute, the same
+   way every other [hidden] rule in this file does — so the sign-in screen has
+   to hide it explicitly, or the whole app stays visible behind the overlay. */
+#app[hidden] { display: none; }
+
 #topbar {
   display: flex;
   flex-direction: column;

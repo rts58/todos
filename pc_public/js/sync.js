@@ -204,6 +204,18 @@ export function getLocalOnly() {
   return localOnly;
 }
 
+// Read the persisted flag and return the mode it resolves to.
+//
+// The module-level flag is initialised from config.js alone, so until this runs
+// it cannot see a flag the user set in an earlier session. Anything that has to
+// know the real mode before the first sync — the boot path, which decides
+// whether there is anything to gate at all — resolves it here rather than
+// reading the module flag, which would still be its initial value.
+export async function initSyncMode() {
+  localOnly = !getApiBase() || (await getMeta(LOCAL_ONLY_KEY)) === '1';
+  return localOnly;
+}
+
 // Turn local-only mode on or off. Nothing is started or stopped: the triggers
 // below keep firing either way, and sync() simply returns early while the mode
 // is on, so edits pile up in the outbox instead of reaching the server. The
@@ -620,7 +632,7 @@ export async function startSync() {
   // the persisted flag so the mode survives a reload. While local-only is on,
   // nothing is pushed or pulled and the status line leads with "Local only"
   // (plus any unsent edits) rather than a last-sync time.
-  localOnly = !getApiBase() || (await getMeta(LOCAL_ONLY_KEY)) === '1';
+  await initSyncMode();
   window.dispatchEvent(new CustomEvent('sync-mode', { detail: { localOnly } }));
   if (!localOnly) {
     // Seed the status line from the persisted last-success timestamp so a

@@ -12,6 +12,7 @@ import { updateBadge } from './badge.js';
 import {
   login, getToken, queueChange, sync, startSync,
   getSyncStatus, isSignedOut, getLocalOnly, setLocalOnly, getUserEmail,
+  initSyncMode,
 } from './sync.js';
 import { enableNotifications, disableNotifications, isSubscribed, canEnableNotifications } from './push.js';
 import { downloadBackup, importBackup } from './backup.js';
@@ -1062,7 +1063,16 @@ $('#login-form').addEventListener('submit', async (e) => {
     err.hidden = false;
   }
 });
-$('#login-skip').onclick = () => enterApp();
+
+// "Continue locally" is a decision, not a way to skip a screen: it turns the mode
+// on for real, so the choice is remembered, the status line leads with "Local
+// only", and the gate does not come back on the next reload. setLocalOnly writes
+// the flag and dispatches 'sync-mode', which re-renders the Settings rows, so the
+// toggle reads checked from then on.
+$('#login-skip').onclick = async () => {
+  await setLocalOnly(true);
+  await enterApp();
+};
 
 // Re-render when sync merges new/changed records from the server.
 // Skip the re-render while a task or project edit dialog is open so the
@@ -1254,10 +1264,19 @@ $('#set-notify-btn')?.addEventListener('click', async () => {
 
 // Local-only row: stops syncing with the server. sync.js dispatches 'sync-mode'
 // and 'sync-status', so the status line updates on its own.
+//
+// Turning the mode OFF is a promise to sync again, and a device that has promised
+// to sync needs a session to keep it. When there is no session to resume, the
+// sign-in form opens here in the Account row — the same place the button opens it
+// from — rather than dropping the user back through the full-screen gate.
 $('#set-local')?.addEventListener('change', async () => {
-  await setLocalOnly($('#set-local').checked);
+  const on = $('#set-local').checked;
+  await setLocalOnly(on);
   renderSyncStatus();
   renderAccountRow();
+  if (!on && isServerConfigured() && !(await accountSignedIn())) {
+    showAccountForm(true);
+  }
 });
 
 // Account row: the button appears only when there is a session to start (a dead
@@ -1382,10 +1401,16 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) load();
 });
 
-// Startup: always open straight to the local task list (rendered from
-// IndexedDB, no network) whether or not the token is valid. The full-screen
-// login is shown only on a first-ever launch with no local data. Otherwise all
-// edits stay queued in the outbox until sign-in succeeds.
+// Startup: open straight to the local task list, rendered from IndexedDB with no
+// network (see enterApp). The full-screen sign-in is a screen a deployment with a
+// server can show, and only when there is nothing to lose by showing it: no
+// session to resume, and nothing already on the device to orphan.
+//
+// Neither of those holds on a device that has no server declared — there is
+// nothing to sign in to, so the gate is skipped entirely and the app starts
+// local-only. Nor does it hold once the user has chosen to work locally: the
+// persisted flag is a decision, not a state to be asked about again on every
+// reload. Otherwise all edits stay queued in the outbox until sign-in succeeds.
 (async () => {
   const [token, existingTasks, existingProjects] = await Promise.all([
     getToken(),
@@ -1393,7 +1418,9 @@ document.addEventListener('visibilitychange', () => {
     getAllProjects(),
   ]);
   const hasLocalData = existingTasks.length > 0 || existingProjects.length > 0;
-  if (!token && !hasLocalData) {
+  const localOnly = await initSyncMode();
+  const gated = isServerConfigured() && !localOnly && !token && !hasLocalData;
+  if (gated) {
     showLogin(); // first-ever launch, nothing to show
   } else {
     await enterApp();

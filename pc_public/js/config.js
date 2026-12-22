@@ -65,4 +65,4 @@ export function isServerConfigured() {
 // updates the version shown in the UI. Bump the major/minor part of
 // APP_VERSION only for a meaningful feature release.
 export const APP_VERSION = '1.0';
-export const SW_CACHE_VERSION = 55;
+export const SW_CACHE_VERSION = 56;
