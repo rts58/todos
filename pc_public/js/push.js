@@ -7,16 +7,17 @@
 // the daily push.
 //
 // The VAPID public key is embedded in config.js (not fetched from the worker)
-// because the reverse proxy can only route by hostname/port, so the worker
-// cannot be served from the same origin as the app. If the key is still the
-// placeholder, the button stays disabled and the app keeps working — push is
-// a best-effort enhancement.
+// because the browser never talks to the worker directly — a subscription is a
+// row in the `push_subscriptions` collection, written over the API base, and the
+// worker reads it from there. A subscription is only useful when a server reads
+// that collection, so the button stays disabled unless a server has been declared
+// (see config.js) — with no server there is nothing to enable, and the app keeps
+// working either way.
 
 import { getMeta, setMeta } from './storage.js';
 import { getToken } from './sync.js';
-import { VAPID_PUBLIC_KEY } from './config.js';
+import { VAPID_PUBLIC_KEY, getApiBase } from './config.js';
 
-const API_BASE = window.TASKS_API_BASE || `${location.origin}/api`;
 const SUB_KEY = 'pushSubscription'; // meta key holding the saved endpoint
 
 // True if the VAPID public key has been filled in (not the placeholder).
@@ -24,6 +25,13 @@ export function hasVapidKey() {
   return typeof VAPID_PUBLIC_KEY === 'string' &&
     VAPID_PUBLIC_KEY.length > 0 &&
     !VAPID_PUBLIC_KEY.includes('PASTE_YOUR_VAPID_PUBLIC_KEY');
+}
+
+// Whether this device has anywhere to send a subscription to. A subscription is
+// only useful if a server reads the `push_subscriptions` collection, so with no
+// server declared there is nothing to enable.
+export function canEnableNotifications() {
+  return hasVapidKey() && !!getApiBase();
 }
 
 // Convert a base64url string to a Uint8Array (for the push subscription).
@@ -61,7 +69,7 @@ export async function enableNotifications(deviceLabel) {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return false;
 
-  if (!hasVapidKey()) return false; // key not configured yet
+  if (!canEnableNotifications()) return false; // no key, or no server to store it with
 
   const registration = await navigator.serviceWorker.ready;
 
@@ -87,7 +95,7 @@ export async function enableNotifications(deviceLabel) {
     auth: auth ? bufferToBase64(auth) : '',
     device_label: deviceLabel || 'unknown',
   };
-  const res = await fetch(`${API_BASE}/collections/push_subscriptions/records`, {
+  const res = await fetch(`${getApiBase()}/collections/push_subscriptions/records`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token ?? ''}`,
@@ -106,10 +114,15 @@ export async function disableNotifications() {
   const subscription = await registration.pushManager.getSubscription();
   if (subscription) {
     const token = await getToken();
-    await fetch(`${API_BASE}/collections/push_subscriptions/records?filter=${encodeURIComponent(`endpoint = "${subscription.endpoint}"`)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token ?? ''}` },
-    }).catch(() => {});
+    // Only delete the stored subscription when there is a server to delete it
+    // from. The local unsubscribe and the meta clear below happen either way, so
+    // turning notifications off always works, with or without a server.
+    if (getApiBase()) {
+      await fetch(`${getApiBase()}/collections/push_subscriptions/records?filter=${encodeURIComponent(`endpoint = "${subscription.endpoint}"`)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token ?? ''}` },
+      }).catch(() => {});
+    }
     await subscription.unsubscribe();
   }
   await setMeta(SUB_KEY, null);

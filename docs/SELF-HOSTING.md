@@ -71,9 +71,11 @@ The quickest way to a server on your own machine, from the repo root:
 docker compose up -d
 ```
 
-Then open `http://your-server:8090`. The port is arbitrary — the client talks
-to `/api` on whichever origin served the page — but 8090 is the one the stock
-`compose.yaml` publishes.
+Then open `http://your-server:8090`. 8090 is simply the port the stock
+`compose.yaml` publishes, and it is arbitrary as far as the client is concerned:
+it never infers an API address from the URL that served the page, it talks to
+whichever address is declared in `pc_public/js/config.local.js` (see
+[Point the app at your server](#point-the-app-at-your-server)).
 
 ### The two containers
 
@@ -82,8 +84,9 @@ to `/api` on whichever origin served the page — but 8090 is the one the stock
 | **todo-pb**          | `jasonc/pocketbase:latest`  | `8090` |
 | **todo-push-worker** | built from `./push-worker`  | `8091` |
 
-**todo-pb** serves the client out of `pb_public/` and the API out of `/api`, so
-the app and its server share one origin.
+**todo-pb** serves the client out of `pb_public/` and the API out of `/api`.
+Two paths on one origin, but the client makes no such assumption: the address is
+declared, not inferred from the URL.
 
 **todo-push-worker** sends the digest and removes subscriptions that stop
 responding. It reaches PocketBase over the Compose network at
@@ -121,21 +124,37 @@ created by hand in the PocketBase admin UI.
 
 ## Point the app at your server
 
-The client assumes its API lives at `${location.origin}/api`, which is right
-when PocketBase is serving the page. To use a server elsewhere — or a server on
-another port of the same machine — set the address before the modules load.
-There's a stub for exactly that near the end of `pc_public/index.html`:
+The client has no default. An API address is a declared fact, set once per
+deployment, and nothing in the app is inferred from the URL that served the
+page. With nothing declared — the shipped default — there is no server: the app
+is local-only, never asks for a sign-in, and never sends a byte to `/api`.
 
-```html
-<script>
-  if (location.port !== '8090') {
-    // window.TASKS_API_BASE = 'http://YOUR_SERVER:8090/api';
-  }
-</script>
+Declare it in `pc_public/js/config.local.js`, a file that exists only on your
+deployment. It is git-ignored, so the address you write stays on your machine and
+out of every commit, and `index.html` loads it before any module runs — when it
+exists. A deployment without the file simply has no server.
+
+```js
+// pc_public/js/config.local.js
+// The address of YOUR server. The port is part of it: a server on :8090 answers
+// on :8090, whatever the page was served from.
+window.TASKS_API_BASE = 'http://YOUR_SERVER:8090/api';
 ```
 
-Uncomment the assignment and put in your server's address. The guard is there
-because on port 8090 the origin is already correct.
+A plain script, not a module: it assigns a global, and `js/config.js` reads
+`window.TASKS_API_BASE` first, then its own `SYNC_SERVER_BASE`, which stays
+`null` in the tracked copy. An empty or whitespace-only value means "no server"
+rather than half-building a URL.
+
+A page served by PocketBase is no more special than any other, so the address you
+declare is simply the address you want the app to talk to. When the API lives on
+the same origin as the app — one box, one port, the usual self-hosted setup —
+that is the page's own origin:
+
+```js
+// pc_public/js/config.local.js
+window.TASKS_API_BASE = location.origin + '/api';
+```
 
 That request is cross-origin when the two don't share an origin, and PocketBase
 allows cross-origin requests by default, so there is nothing to configure on the
@@ -166,14 +185,19 @@ the payload count; tapping it opens the Today view.
 
 ## Client configuration
 
-The client is configured by one file, `pc_public/js/config.js`. It exports three
-values:
+The client is configured by two files. `pc_public/js/config.js` is the tracked
+one, and exports three values:
 
 | Export              | What it controls                                                |
 | ------------------ | -------------------------------------------------------------- |
 | `VAPID_PUBLIC_KEY`  | The key a device subscribes with, embedded in the page.        |
 | `APP_VERSION`       | The leading half of the version label, `1.0`.                 |
 | `SW_CACHE_VERSION`  | The trailing number, and the name of the service worker cache.  |
+
+`pc_public/js/config.local.js` is the other, and the only one that names a
+server: it is git-ignored, it exists only on your deployment, and it sets
+`window.TASKS_API_BASE`. See [Point the app at your
+server](#point-the-app-at-your-server) above.
 
 ### VAPID key
 
@@ -189,14 +213,16 @@ server as `VAPID_PRIVATE_KEY`. The public key is safe to commit; the private
 key is a secret and `.env` is git-ignored.
 
 Embedding the public key in the page, rather than fetching it from the
-push-worker, avoids depending on a same-origin endpoint on the worker. A reverse
-proxy routes by hostname and port, not by path, so the worker cannot be served
-from the app's origin.
+push-worker, means the browser needs no second endpoint to talk to: a
+subscription is a row in the `push_subscriptions` collection, written over the
+API base, and the worker reads it from there. The key only has to travel with
+that call, so it can be a constant baked into the client.
 
-The Notifications button is feature-gated on it: `hasVapidKey()` in `js/push.js`
-returns false for an empty or still-placeholder key, and the button is disabled
-and reads **Unavailable** with the note "This device can't receive
-notifications." The same happens on a browser with no service worker or no
+The Notifications row is feature-gated on it. `canEnableNotifications()` in
+`js/push.js` returns false unless there is a `VAPID_PUBLIC_KEY` and a server
+declared in `config.js`, and the button is disabled and reads **Unavailable**
+with the note "A sync server has to be configured before reminders can be
+delivered." The same happens on a browser with no service worker or no
 `PushManager`. Nothing else in the app changes; there is simply no way to
 subscribe.
 
@@ -231,8 +257,9 @@ tabs.
     request failed.
   - A count of unsent writes is appended whenever the outbox isn't empty.
 - **The Notifications button reads "Unavailable."** The browser has no service
-  worker or no `PushManager`, or `VAPID_PUBLIC_KEY` in
-  `pc_public/js/config.js` is empty or still a placeholder.
+  worker or no `PushManager`, `VAPID_PUBLIC_KEY` in
+  `pc_public/js/config.js` is empty or still a placeholder, or no server is
+  declared in `pc_public/js/config.local.js`.
 - **A device won't sign in, or the user is missing.** The migration that
   creates the app user runs only once, on the first start when `pb_data/` is
   empty. If you brought the stack up without `PB_USERS_EMAIL` and

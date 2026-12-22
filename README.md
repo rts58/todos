@@ -100,8 +100,11 @@ Ignored while you're typing in a field.
 
 ## Notifications
 
-Turn notifications on in **Settings** to get a daily reminder. It counts the
-tasks due today and sends one notification per subscribed device.
+Reminders need a sync server to deliver them from, and there is none on the
+hosted copy, so on <https://rts58.github.io/todos/> the Notifications option
+reads **Unavailable**. On a server you've set up yourself, turning notifications
+on in **Settings** gets you a daily reminder: it counts the tasks due today and
+sends one notification per subscribed device.
 
 The digest runs on the server, so it works even when the app is closed.
 Subscriptions that stop responding are removed automatically.
@@ -111,15 +114,20 @@ Subscriptions that stop responding are removed automatically.
 <p align="center">
   <img src="docs/images/settings-backup.png" alt="The Settings dialog, with the Backup option" width="300">
   <br>
-  <em>Settings: four rows, with Backup to move your data in and out.</em>
+  <em>Settings, with Backup to move your data in and out.</em>
 </p>
 
-The ⚙️ button in the top bar opens a dialog with four rows:
+The ⚙️ button in the top bar opens a dialog:
 
 - **Notifications** — enable or disable the daily reminder.
 - **Local only** — stop syncing with the server.
 - **Account** — the current session, with the sign-in form underneath it.
 - **Backup** — download a snapshot, or restore one.
+
+Sync is optional, and the app needs no account. Local only and Account are only
+offered when a server has been declared; on the hosted copy there is none, and
+the dialog says so once, in a **Sync** row that points at Backup as the way to
+move tasks between devices.
 
 ## Your data and backups
 
@@ -136,8 +144,9 @@ Export now, and from then on whenever you've added anything worth keeping.
 
 - It needs a connection the first time you open it, so the app has to be
   downloaded before it can be used on a plane or underground.
-- Turning notifications on doesn't work on every browser or phone, and when it
-  does, the reminder arrives once a day, in the morning.
+- Turning notifications on needs a sync server, so on the hosted copy the option
+  reads **Unavailable**. On a server you've set up yourself it works on most
+  browsers and phones, and the reminder arrives once a day, in the morning.
 - Deleting a task is forever. There is no undo and no trash to dig through, so
   export a file first if you're not sure.
 

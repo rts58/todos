@@ -13,15 +13,34 @@ import {
   login, getToken, queueChange, sync, startSync,
   getSyncStatus, isSignedOut, getLocalOnly, setLocalOnly, getUserEmail,
 } from './sync.js';
-import { enableNotifications, disableNotifications, isSubscribed, hasVapidKey } from './push.js';
+import { enableNotifications, disableNotifications, isSubscribed, canEnableNotifications } from './push.js';
 import { downloadBackup, importBackup } from './backup.js';
-import { APP_VERSION, SW_CACHE_VERSION } from './config.js';
+import { APP_VERSION, SW_CACHE_VERSION, isServerConfigured } from './config.js';
+
+// The static #load-fallback banner is the "the JS never ran" message, and it is
+// the page's default state: it needs no script to appear. Reaching this line is
+// itself the proof that the module loaded, so the banner's promise is no longer
+// true — retire it here, as the first thing the module does, before any session
+// check, login overlay, local read or sync can leave it sitting on screen.
+//
+// This is also what keeps the banner doing its real job: it is only ever hidden
+// by a line of app.js, and a module that fails to load — a 404 on app.js, a
+// syntax error in a file it imports, an import that throws during evaluation —
+// never reaches this line, so the banner stays up over the blank dark page
+// instead of pretending the app started.
+const loadFallback = document.getElementById('load-fallback');
+if (loadFallback) loadFallback.hidden = true;
 
 let tasks = [];
 let projects = [];
 let currentView = 'inbox';
 let currentProjectId = null;
 let focusedTaskId = null;
+// Set when a local read throws, and cleared by the next one that succeeds. The
+// banner above is for "the JS didn't run"; this is for "the JS ran and couldn't
+// read your tasks", which is a different problem with a different fix, so it gets
+// its own message in the app UI rather than borrowing that banner.
+let loadError = '';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -30,9 +49,6 @@ const $ = (sel) => document.querySelector(sel);
 function showApp() {
   $('#login').hidden = true;
   $('#app').hidden = false;
-  // The app booted successfully; hide the plain fallback message.
-  const fallback = $('#load-fallback');
-  if (fallback) fallback.hidden = true;
 }
 
 function showLogin() {
@@ -250,14 +266,35 @@ function attachLongPress(el, onLongPress, onQuickTap) {
 
 
 async function load() {
-  tasks = await getAllTasks();
-  projects = await getAllProjects();
+  try {
+    tasks = await getAllTasks();
+    projects = await getAllProjects();
+    loadError = '';
+  } catch (ex) {
+    // IndexedDB refused to open, or a read was interrupted. The lists stay empty
+    // rather than half-populated, and the reason is reported where the list would
+    // have been, so a blank Inbox never gets mistaken for "no tasks".
+    tasks = [];
+    projects = [];
+    loadError = `Couldn't read local storage: ${ex?.message || ex || 'unknown error'}`;
+  }
   render();
 }
 
 function projectName(id) {
   const p = projects.find((p) => p.id === id);
   return p ? p.name : null;
+}
+
+// The line shown where a list would be. A failed local read takes precedence over
+// the view's usual "Nothing here." line: the list is empty, but only because
+// storage didn't answer, and reporting that as an empty inbox would hide the one
+// thing the user needs to act on.
+function emptyMessage(text) {
+  const p = document.createElement('p');
+  p.className = 'empty' + (loadError ? ' load-error' : '');
+  p.textContent = loadError || text;
+  return p;
 }
 
 function nextPosition(list) {
@@ -331,7 +368,7 @@ function render() {
   }
 
   if (items.length === 0) {
-    list.innerHTML = '<p class="empty">Nothing here.</p>';
+    list.appendChild(emptyMessage('Nothing here.'));
   } else {
     // Reordering is only meaningful where `position` defines the order: the
     // Today view and an open project. Other views sort by date/completion, so
@@ -388,7 +425,7 @@ async function applyReorder(orderedIds, collection, records) {
 function renderUpcoming(list) {
   const groups = upcomingTasks(tasks);
   if (groups.length === 0) {
-    list.innerHTML = '<p class="empty">Nothing scheduled.</p>';
+    list.appendChild(emptyMessage('Nothing scheduled.'));
     return;
   }
   for (const [date, group] of groups) {
@@ -409,7 +446,7 @@ function renderUpcoming(list) {
 function renderProjects(list) {
   const list2 = projectList(projects);
   if (list2.length === 0) {
-    list.innerHTML = '<p class="empty">No projects yet.</p>';
+    list.appendChild(emptyMessage('No projects yet.'));
   }
   for (const p of list2) {
     const row = document.createElement('div');
@@ -1108,11 +1145,11 @@ function showSetMsg(text, isError) {
 // row does — or why it's unavailable.
 async function renderNotifyRow() {
   const btn = $('#set-notify-btn');
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !hasVapidKey()) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !canEnableNotifications()) {
     btn.disabled = true;
     btn.textContent = 'Unavailable';
     btn.classList.remove('active');
-    $('#set-notify-note').textContent = "This device can't receive notifications.";
+    $('#set-notify-note').textContent = 'A sync server has to be configured before reminders can be delivered.';
     return;
   }
   const subscribed = await isSubscribed();
@@ -1120,6 +1157,20 @@ async function renderNotifyRow() {
   btn.textContent = subscribed ? 'Turn off' : 'Enable';
   btn.classList.toggle('active', subscribed);
   $('#set-notify-note').textContent = 'Remind me about due tasks.';
+}
+
+// The rows that talk to a server are only offered when there is one to talk to.
+// Nothing here is inferred from the URL: a server is a declared fact (config.js),
+// and with no server declared the dialog says so once, in its own row, and drops
+// the rest. Backup stays — it's the only way to get tasks off the device.
+function renderSyncRows() {
+  const hasServer = isServerConfigured();
+  accountFormOpen = false;
+  $('#set-noserver').hidden = hasServer;
+  $('#set-local-row').hidden = !hasServer;
+  $('#set-account-row').hidden = !hasServer;
+  $('#set-account-form').hidden = true;
+  $('#set-local').checked = getLocalOnly();
 }
 
 // The Account row's form and its button are two views of one action: the button
@@ -1161,7 +1212,7 @@ async function renderAccountRow() {
 // state, so every row always reflects live state.
 function renderSettings() {
   showSetMsg('');
-  $('#set-local').checked = getLocalOnly();
+  renderSyncRows(); // hides the rows that have nothing to talk to, and restores the rest
   renderNotifyRow();
   showAccountForm(false); // also re-renders the Account row
 }

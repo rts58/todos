@@ -3,6 +3,11 @@
 *.env
 !.env.example
 
+# Per-deployment server address: pc_public/js/config.local.js, loaded by
+# index.html when present. Git-ignored, so your address never lands in a commit —
+# see docs/SELF-HOSTING.md.
+*.local.js
+
 # PocketBase runtime data (SQLite database, auth files) — never commit
 pb_data/
 

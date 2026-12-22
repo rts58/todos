@@ -6,18 +6,21 @@
 //   2. pull records changed since the last sync (PocketBase `updated` filter)
 //   3. merge into IndexedDB, last write wins per record (client_updated)
 //
-// The server is the source of truth; the app must stay fully usable when
-// the server is unreachable (fail silently, show the offline dot).
+// The server is the source of truth when there is one; the app must stay fully
+// usable when it is unreachable (fail silently, show the offline dot).
 //
 // Local-only mode (see setLocalOnly below) turns the server off entirely:
 // nothing is pushed or pulled and the status line shows "Local only" instead
-// of a sync result.
+// of a sync result. It is the DEFAULT when no server has been declared, so a
+// device on a static host has no sign-in to complete and never sends a request
+// to a server that isn't there.
 
 import {
   getAllTasks, getAllProjects, putTask, putProject, deleteTask, deleteProject,
   getOutbox, addToOutbox, removeOutbox,
   getMeta, setMeta,
 } from './storage.js';
+import { getApiBase } from './config.js';
 
 const TOKEN_KEY = 'token';
 const EMAIL_KEY = 'email';
@@ -30,11 +33,20 @@ const SYNC_INTERVAL_MS = 60 * 1000;
 // instead of hanging. A timeout counts as offline.
 const FETCH_TIMEOUT_MS = 8000;
 
-// The app is normally served from PocketBase's pb_public directory, so the
-// API lives at the same origin. For local development (served from a plain
-// static server), set window.TASKS_API_BASE before the module loads, e.g.
-//   <script>window.TASKS_API_BASE = 'http://YOUR_NAS_IP:8090/api';</script>
-const API_BASE = window.TASKS_API_BASE || `${location.origin}/api`;
+// The URL of the declared server, or a throw when none has been declared.
+//
+// There is no same-origin default: on a static host, inferring an API from the
+// page's own URL is how a build ends up asking for a sign-in against a server
+// that isn't there. Callers never build a URL from a possibly-null base — an
+// undeclared server means no network at all, rather than a request that
+// silently fails against the static host.
+function apiBase() {
+  const base = getApiBase();
+  if (!base) {
+    throw new Error('No sync server is configured, so there is nothing to sync with.');
+  }
+  return base;
+}
 
 let syncing = false;
 let serverOnline = null; // null = unknown, true/false = last check
@@ -53,7 +65,11 @@ let syncStatus = null;
 // Local-only (no-server) mode. When on, sync() is a no-op: every edit stays
 // in the local database and the outbox, and nothing is ever sent to or pulled
 // from a server. The flag is persisted in META so it survives a reload.
-let localOnly = false;
+//
+// A deployment that declares no server has nothing to sync with, so it is
+// local-only by default and the persisted flag is irrelevant there — an unset
+// flag can never mean "go find a server".
+let localOnly = !getApiBase();
 
 // --- fetch with timeout ---
 
@@ -81,7 +97,9 @@ export async function getUserEmail() {
 }
 
 export async function login(email, password) {
-  const res = await fetchWithTimeout(`${API_BASE}/collections/users/auth-with-password`, {
+  // Throws when no server is declared: there is nothing to sign in to, and the
+  // Settings row that called this is hidden in that case.
+  const res = await fetchWithTimeout(`${apiBase()}/collections/users/auth-with-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ identity: email, password }),
@@ -123,7 +141,7 @@ async function authRefresh() {
   if (!token) return 'ok'; // no token: local-only mode, nothing to refresh
   let res;
   try {
-    res = await fetchWithTimeout(`${API_BASE}/collections/users/auth-refresh`, {
+    res = await fetchWithTimeout(`${apiBase()}/collections/users/auth-refresh`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -192,7 +210,18 @@ export function getLocalOnly() {
 // flag is persisted in META, and the status line leads with "Local only" while
 // it is set. Turning the mode off resumes on the next trigger (tick, focus,
 // visibility change, or coming back online).
+//
+// Turning the mode OFF is only meaningful when a server has been declared: with
+// no server there is nothing to switch back to, so the call is refused and the
+// mode stays on rather than leaving the app pointed at a URL that was never
+// configured.
 export async function setLocalOnly(value) {
+  if (!getApiBase()) {
+    // No server declared, so there is nothing to switch the mode off for. The
+    // mode is already on and stays on, rather than leaving the app pointed at a
+    // URL that was never configured.
+    return;
+  }
   localOnly = !!value;
   await setMeta(LOCAL_ONLY_KEY, localOnly ? '1' : null);
   if (localOnly) {
@@ -387,7 +416,7 @@ async function pushEntry(entry) {
   let res;
   let patchStatus = null; // the PATCH status, when we tried a PATCH
   if (exists) {
-    res = await fetchWithTimeout(`${API_BASE}/collections/${entry.collection}/records/${entry.record.id}`, {
+    res = await fetchWithTimeout(`${apiBase()}/collections/${entry.collection}/records/${entry.record.id}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify(entry.record),
@@ -397,14 +426,14 @@ async function pushEntry(entry) {
     // expired token ALSO produces a 404 here, so a 404 is ambiguous: fall
     // through to a POST and let the POST status disambiguate (see below).
     if (res.status === 404) {
-      res = await fetchWithTimeout(`${API_BASE}/collections/${entry.collection}/records`, {
+      res = await fetchWithTimeout(`${apiBase()}/collections/${entry.collection}/records`, {
         method: 'POST',
         headers,
         body: JSON.stringify(entry.record),
       });
     }
   } else {
-    res = await fetchWithTimeout(`${API_BASE}/collections/${entry.collection}/records`, {
+    res = await fetchWithTimeout(`${apiBase()}/collections/${entry.collection}/records`, {
       method: 'POST',
       headers,
       body: JSON.stringify(entry.record),
@@ -449,7 +478,7 @@ async function pushEntry(entry) {
 // queued. A 404 means "does not exist".
 async function recordExists(collection, id, headers) {
   const res = await fetchWithTimeout(
-    `${API_BASE}/collections/${collection}/records/${id}?perPage=1`,
+    `${apiBase()}/collections/${collection}/records/${id}?perPage=1`,
     { headers }
   );
   if (res.status === 404) return false;
@@ -478,7 +507,7 @@ async function pullCollection(collection, cursor) {
     let res;
     try {
       res = await fetchWithTimeout(
-        `${API_BASE}/collections/${collection}/records?filter=${encodeURIComponent(`updated >= "${cursor}"`)}&sort=updated&perPage=200&page=${page}`,
+        `${apiBase()}/collections/${collection}/records?filter=${encodeURIComponent(`updated >= "${cursor}"`)}&sort=updated&perPage=200&page=${page}`,
         { headers }
       );
     } catch {
@@ -585,11 +614,13 @@ export function isServerOnline() {
 // Wire up the sync triggers: app open, regaining focus, coming back
 // online, and every 60 s while visible.
 export async function startSync() {
-  // Load the persisted local-only flag before the first sync so the mode
-  // survives a reload. While it is set, nothing is pushed or pulled and the
-  // status line leads with "Local only" (plus any unsent edits) rather than a
-  // last-sync time.
-  localOnly = (await getMeta(LOCAL_ONLY_KEY)) === '1';
+  // Resolve the mode before the first sync. A deployment that declares no server
+  // is local-only whatever the persisted flag says — the flag only ever chose
+  // between two servers, and there is nothing here to switch to. Otherwise load
+  // the persisted flag so the mode survives a reload. While local-only is on,
+  // nothing is pushed or pulled and the status line leads with "Local only"
+  // (plus any unsent edits) rather than a last-sync time.
+  localOnly = !getApiBase() || (await getMeta(LOCAL_ONLY_KEY)) === '1';
   window.dispatchEvent(new CustomEvent('sync-mode', { detail: { localOnly } }));
   if (!localOnly) {
     // Seed the status line from the persisted last-success timestamp so a

@@ -396,6 +396,15 @@ body {
   margin-top: 40px;
 }
 
+/* A local read that failed, reported where the list would have been. The same
+   muted line as an empty view, but in the accent colour, so "storage didn't
+   answer" never reads as "you have no tasks". */
+.empty.load-error {
+  color: var(--danger);
+  padding: 0 16px;
+  word-break: break-word;
+}
+
 #tabs {
   /* A normal flex child near the bottom of the #app column (was position:
      fixed). The safe-area bottom padding lives here (not on the footer) so the
@@ -890,6 +899,11 @@ dialog input[type="checkbox"] {
 .set-row + .set-row {
   border-top: 1px solid var(--border);
 }
+
+/* Rows the script takes out of the dialog when they don't apply — the sync rows,
+   when no server is declared. `.set-row` sets `display` above, which would
+   otherwise override the hidden attribute. */
+.set-row[hidden] { display: none; }
 
 .set-col {
   display: flex;

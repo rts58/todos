@@ -6,6 +6,10 @@
 // never blocks a response: the cached copy is returned first and the background
 // refresh simply fails silently. Only when nothing is cached do we go to the
 // network. Navigation requests are always answered from the cached index.html.
+//
+// The one exception is js/config.local.js, the per-deployment server address: it
+// is always answered from the network, so an address change takes effect on the
+// next launch, and the cached copy is only the offline fallback.
 // Bump CACHE on each release.
 //
 // Also handles web push: shows the notification (required on iOS) and sets the
@@ -16,7 +20,7 @@
 // index.html). The version comment below must be bumped on every release so
 // the script bytes change — otherwise the browser sees an identical sw.js and
 // keeps the old registration.
-// v53
+// v55
 
 // The cache number comes from config.js (SW_CACHE_VERSION) so the service
 // worker cache and the version shown in the UI footer always stay in sync.
@@ -47,6 +51,36 @@ const SHELL = [
   'icons/icon-512.png',
   'icons/icon-180.png',
 ].map(assetUrl);
+
+// js/config.local.js is deliberately NOT in SHELL. It is a per-deployment file
+// that most installs do not have, and cache.addAll() rejects the whole list on a
+// single 404 — the worker would never install. It is served by the network-first
+// branch below instead, and cached once it exists so an offline launch still
+// finds its server.
+
+// The per-deployment config: never answered from a stale copy, so an address
+// change takes effect on the next launch. The cached copy is the fallback for
+// when the network is down, and a deploy without the file gets an honest 404
+// rather than a broken load.
+const LOCAL_CONFIG = 'js/config.local.js';
+
+function isLocalConfig(request) {
+  return new URL(request.url).pathname.endsWith(`/${LOCAL_CONFIG}`);
+}
+
+// Network first, cache second. The cached copy is only read when the fetch fails
+// outright, which is exactly when the app is offline.
+function respondLocalConfig(request) {
+  return fetch(request, { cache: 'no-cache' })
+    .then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    })
+    .catch(async () => (await caches.match(request)) || new Response(null, { status: 404 }));
+}
 
 // Is this request part of the app shell (same-origin GET)? API and push
 // traffic is left to the network.
@@ -100,6 +134,13 @@ function refresh(request) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (!isShellRequest(request)) return;
+
+  // The per-deployment config is the one asset never answered from a stale copy:
+  // an address change has to take effect on the next launch.
+  if (isLocalConfig(request)) {
+    event.respondWith(respondLocalConfig(request));
+    return;
+  }
 
   // Navigation requests must be answered from the cached home page (the
   // scope URL) so the app opens instantly even when the server is

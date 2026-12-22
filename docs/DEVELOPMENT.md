@@ -48,11 +48,14 @@ the next reload without any compile.
 | `drag-geometry.js` | The measurements behind the reorder. |
 | `ids.js` | Id generation, including the deterministic successor id. |
 | `badge.js` | The app-icon badge count. |
-| `config.js` | The VAPID public key and the version numbers. |
+| `config.js` | The VAPID public key, the API base, and the version numbers. |
 
-`index.html` sets `window.TASKS_API_BASE` from an inline script when it is
-served from anywhere other than the default port, then imports `js/app.js` as a
-module and registers the service worker.
+`index.html` loads `js/config.local.js` before `js/app.js`, so a deployment can
+declare an API on an origin of its choice without editing a module. That file is
+git-ignored and absent from a fresh clone, where there is then no server and the
+app stays local-only. `index.html` goes on to import `js/app.js` as a module and
+register the service worker. See
+[SELF-HOSTING.md](SELF-HOSTING.md) for what to put in the file.
 
 ### Local-first storage
 
