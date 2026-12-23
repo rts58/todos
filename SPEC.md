@@ -1,5 +1,8 @@
 # Simple To-Do PWA — Project Spec
 
+> Original design spec. For current setup instructions, see
+> [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md).
+
 A minimal, fast to-do app that replaces Things 3 / Mindwtr. One user, three devices
 (Linux Mint laptop, Mac, iPhone). Local-first, with sync to a PocketBase server on a
 Synology NAS. The goal is *less* interface than other apps, not more.

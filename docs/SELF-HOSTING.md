@@ -35,6 +35,14 @@ until there's a server to send them to.
 With a server, turn the switch off in Settings → **Local only** (the second row
 of the dialog, above **Account**) and sign in on the row below it.
 
+On a fresh install that has a server declared, the app first asks whether to
+sign in or continue locally. **Continue locally** turns on **Local only** and
+remembers it, so the app doesn't ask again; you can switch it off later in
+Settings. Edits made while Local only is on stay in the outbox and sync once it
+is off and you're signed in. If the session later expires, the gear button shows
+a ring and the Account row offers the sign-in form again. There is no sign-out:
+a device is either syncing or in Local only.
+
 ## Requirements
 
 - A machine that runs Docker and Docker Compose (a home server or NAS is fine).
@@ -76,6 +84,10 @@ Then open `http://your-server:8090`. 8090 is simply the port the stock
 it never infers an API address from the URL that served the page, it talks to
 whichever address is declared in `pc_public/js/config.local.js` (see
 [Point the app at your server](#point-the-app-at-your-server)).
+That plain-HTTP address is good for checking that the server works. Browsers only
+install an app, run its offline cache, and accept push notifications from an
+HTTPS page, so put the server behind HTTPS (a reverse proxy with a certificate)
+before relying on it from your phone.
 
 ### The two containers
 
@@ -134,11 +146,21 @@ deployment. It is git-ignored, so the address you write stays on your machine an
 out of every commit, and `index.html` loads it before any module runs — when it
 exists. A deployment without the file simply has no server.
 
+In the usual self-hosted setup, PocketBase serves both the app and the API from
+one address. The app's own origin is then the right answer, and it works over
+HTTPS and over a plain LAN address alike:
+
 ```js
 // pc_public/js/config.local.js
-// The address of YOUR server. The port is part of it: a server on :8090 answers
-// on :8090, whatever the page was served from.
-window.TASKS_API_BASE = 'http://YOUR_SERVER:8090/api';
+window.TASKS_API_BASE = location.origin + '/api';
+```
+
+If the app and the API are on different addresses, declare the API's address
+instead. The port is part of it:
+
+```js
+// pc_public/js/config.local.js
+window.TASKS_API_BASE = 'https://tasks.example.com/api';
 ```
 
 A plain script, not a module: it assigns a global, and `js/config.js` reads
@@ -146,20 +168,11 @@ A plain script, not a module: it assigns a global, and `js/config.js` reads
 `null` in the tracked copy. An empty or whitespace-only value means "no server"
 rather than half-building a URL.
 
-A page served by PocketBase is no more special than any other, so the address you
-declare is simply the address you want the app to talk to. When the API lives on
-the same origin as the app — one box, one port, the usual self-hosted setup —
-that is the page's own origin:
-
-```js
-// pc_public/js/config.local.js
-window.TASKS_API_BASE = location.origin + '/api';
-```
-
-That request is cross-origin when the two don't share an origin, and PocketBase
-allows cross-origin requests by default, so there is nothing to configure on the
-server side. Browsers refuse mixed content, though, so an HTTPS page — such as
-one served from GitHub Pages — can only reach a server that is itself on HTTPS.
+When the two addresses differ, the request is cross-origin. PocketBase allows
+cross-origin requests by default, so there is nothing to configure on the server
+side. Browsers refuse mixed content, though, so an HTTPS page — such as one
+served from GitHub Pages — can only reach a server that is itself on HTTPS. An
+`http://` address only works from a page that is also served over plain `http://`.
 
 ## Push worker: the digest and the badge
 
